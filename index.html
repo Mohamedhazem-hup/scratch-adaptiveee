@@ -37,6 +37,9 @@
   <input type="text" id="newStudentName" placeholder="أدخل اسم طالبة جديدة">
   <button onclick="addStudent()">إضافة طالبة</button>
 
+  <input type="text" id="deleteStudentName" placeholder="أدخل اسم الطالبة للحذف">
+  <button onclick="deleteStudent()">حذف طالبة</button>
+
   <iframe 
     src="https://studio.penguinmod.com/editor.html?project=0" 
     allowfullscreen
@@ -94,12 +97,28 @@
   let nextId = 4;
   let chart;
 
+  // === LocalStorage Functions ===
+  function saveToLocal() {
+    localStorage.setItem('studentsDB', JSON.stringify(studentsDB));
+  }
+
+  function loadFromLocal() {
+    const data = localStorage.getItem('studentsDB');
+    if (data) {
+      const parsed = JSON.parse(data);
+      studentsDB.length = 0;
+      parsed.forEach(s => studentsDB.push(s));
+    }
+  }
+
+  // === Populate select ===
   function populateStudentSelect() {
     const select = document.getElementById("studentSelect");
     select.innerHTML = "";
     studentsDB.forEach(student => {
       select.innerHTML += `<option value="${student.id}">${student.name}</option>`;
     });
+    if(studentsDB.length > 0) currentStudent = studentsDB[0];
   }
 
   function changeStudent() {
@@ -118,6 +137,29 @@
     populateStudentSelect();
     renderStudentsTable();
     updateChart();
+    saveToLocal();
+  }
+
+  function deleteStudent() {
+    const nameInput = document.getElementById("deleteStudentName");
+    const name = nameInput.value.trim();
+    if(name === "") { alert("الرجاء إدخال اسم الطالبة"); return; }
+
+    const index = studentsDB.findIndex(s => s.name === name);
+    if(index === -1) { alert("الطالبة غير موجودة"); return; }
+
+    studentsDB.splice(index, 1);
+
+    if(currentStudent.name === name) {
+      currentStudent = studentsDB[0] || null;
+    }
+
+    nameInput.value = "";
+    populateStudentSelect();
+    renderStudentsTable();
+    updatePanels();
+    updateChart();
+    saveToLocal();
   }
 
   function renderStudentsTable() {
@@ -138,6 +180,17 @@
   }
 
   function updatePanels() {
+    if(!currentStudent) {
+      document.getElementById("studentLevel").textContent = "-";
+      document.getElementById("errorCount").textContent = "-";
+      document.getElementById("attemptCount").textContent = "-";
+
+      document.getElementById("tLevel").textContent = "-";
+      document.getElementById("tErrors").textContent = "-";
+      document.getElementById("tAttempts").textContent = "-";
+      return;
+    }
+
     document.getElementById("studentLevel").textContent = currentStudent.level;
     document.getElementById("errorCount").textContent = currentStudent.errors;
     document.getElementById("attemptCount").textContent = currentStudent.attempts;
@@ -150,6 +203,8 @@
   }
 
   function completeProject() {
+    if(!currentStudent) return;
+
     currentStudent.attempts++;
     if (currentStudent.errors === 0) {
       currentStudent.level = "متقدمة";
@@ -163,15 +218,19 @@
     }
     updatePanels();
     renderStudentsTable();
+    saveToLocal();
   }
 
   function makeMistake() {
+    if(!currentStudent) return;
+
     currentStudent.errors++;
     currentStudent.attempts++;
     currentStudent.level = "مبتدئة";
     document.getElementById("aiMessage").textContent = "تم تسجيل الخطأ ❌";
     updatePanels();
     renderStudentsTable();
+    saveToLocal();
   }
 
   function updateChart() {
@@ -213,7 +272,8 @@
     });
   }
 
-  // بداية التشغيل
+  // === Startup ===
+  loadFromLocal();
   populateStudentSelect();
   renderStudentsTable();
   updatePanels();
@@ -221,3 +281,5 @@
 
 </body>
 </html>
+
+
